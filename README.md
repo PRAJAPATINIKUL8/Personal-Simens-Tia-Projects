@@ -6,7 +6,7 @@ This Siemens TIA Portal V20 portfolio explores that question in three linked sim
 
 | Study | Project | What to measure | Status |
 | --- | --- | --- | --- |
-| 01 | Redundant cooling plant | Flow recovery time and pressure error | Planned |
+| 01 | [Redundant cooling plant](01-Cooling-Plant/) · [Main SCL](01-Cooling-Plant/FabFlex01_Main.scl) | Flow recovery, pressure error and estimated energy | Offline passed · SCL reviewed · STEP 7 and PLCSIM V20 pending |
 | 02 | Shared cooling for a fab and data centre | Temperature excursions and unmet cooling demand | Planned |
 | 03 | Integrated FabFlex 360 fault recovery | Fault detection time, recovery and estimated energy use | Planned |
 

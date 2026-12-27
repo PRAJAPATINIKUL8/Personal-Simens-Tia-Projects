@@ -1,0 +1,208 @@
+﻿// FabFlex 01 | Redundant cooling plant | 2026-12-27 | Educational simulation only
+// Nikul Prajapati , M.Sc. Electrical Engineering and Information Technology (Automation), TH Deggendorf.
+// STEP 7 V20 candidate. Generate DB then FC from this single file.
+// Add ONE free cyclic interrupt OB (SCL, 100 ms, e.g. OB30).
+// Its sole statement is "FF01_Tick"(); Leave OB1 unchanged. No physical I/O.
+// Enable=FALSE to stop. Pulse Reset while stopped with BadSensor=FALSE.
+// LoadPct 0..100, DelayTicks 0..50. Speeds are per unit, FlowLs is L/s.
+DATA_BLOCK "FF01"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 1.0
+   VAR
+      Enable : Bool;
+      Reset : Bool;
+      FixedSpeed : Bool;
+      TripA : Bool;
+      TripB : Bool;
+      BadSensor : Bool;
+      Leak : Bool;
+      HoldFeedback : Bool;
+      LeadB : Bool;
+      LockA : Bool;
+      LockB : Bool;
+      SensorLatch : Bool;
+      NoPump : Bool;
+      FlowProven : Bool;
+      LowHead : Bool;
+      Chiller1 : Bool;
+      Chiller2 : Bool;
+      LoadPct : Int := 50;
+      DelayTicks : Int := 5;
+      AgeTicks : Int;
+      MissTicks : Int;
+      ProofTicks : Int;
+      LowTicks : Int;
+      StageTicks : Int;
+      RunTicks : DInt;
+      DutyTicks : DInt;
+      PressureBar : LReal;
+      MeasuredBar : LReal;
+      FlowLs : LReal;
+      SpeedA : LReal;
+      SpeedB : LReal;
+      IntegralPu : LReal;
+      PowerKW : LReal;
+      EnergyKWh : LReal;
+   END_VAR
+BEGIN
+END_DATA_BLOCK
+
+FUNCTION "FF01_Tick" : Void
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 1.0
+   VAR_TEMP
+      demand : LReal;
+      lag : Int;
+      errBar : LReal;
+      drive : LReal;
+      actual : LReal;
+      head : LReal;
+      swapDue : Bool;
+      running : Bool;
+   END_VAR
+BEGIN
+   // Stop clears dynamic state. Only a healthy, stopped reset clears trips.
+   IF NOT "FF01".Enable THEN
+      IF "FF01".Reset AND NOT "FF01".BadSensor THEN
+         "FF01".LockA := FALSE;
+         "FF01".LockB := FALSE;
+         "FF01".SensorLatch := FALSE;
+         "FF01".LeadB := FALSE;
+         "FF01".EnergyKWh := 0.0;
+         "FF01".RunTicks := 0;
+      END_IF;
+      "FF01".PressureBar := 0.0;
+      "FF01".MeasuredBar := 0.0;
+      "FF01".DutyTicks := 0;
+   END_IF;
+   IF "FF01".BadSensor THEN
+      "FF01".MeasuredBar := -1.0;
+   ELSE
+      "FF01".MeasuredBar := "FF01".PressureBar;
+   END_IF;
+   IF NOT (("FF01".MeasuredBar >= 0.0) AND ("FF01".MeasuredBar <= 8.0)) THEN
+      "FF01".SensorLatch := TRUE;
+   END_IF;
+   IF "FF01".Enable THEN
+      IF "FF01".TripA THEN
+         "FF01".LockA := TRUE;
+      END_IF;
+      IF "FF01".TripB THEN
+         "FF01".LockB := TRUE;
+      END_IF;
+   END_IF;
+   "FF01".NoPump := "FF01".LockA AND "FF01".LockB;
+   #running := "FF01".Enable AND NOT "FF01".SensorLatch AND NOT "FF01".NoPump;
+   #demand := INT_TO_LREAL("FF01".LoadPct) / 100.0;
+   #demand := LIMIT(MN := 0.0, IN := #demand, MX := 1.0);
+   #lag := LIMIT(MN := 0, IN := "FF01".DelayTicks, MX := 50);
+   #drive := 0.0;
+   #actual := 0.0;
+   "FF01".SpeedA := 0.0;
+   "FF01".SpeedB := 0.0;
+   #swapDue := FALSE;
+   IF #running THEN
+      // Rotate after 90 s only with two available machines.
+      IF "FF01".DutyTicks >= 900 THEN
+         #swapDue := NOT ("FF01".LockA OR "FF01".LockB);
+         "FF01".DutyTicks := 0;
+      END_IF;
+      IF ("FF01".LeadB AND "FF01".LockB) OR (NOT "FF01".LeadB AND "FF01".LockA) OR #swapDue THEN
+         "FF01".LeadB := NOT "FF01".LeadB;
+         "FF01".DutyTicks := 0;
+         "FF01".AgeTicks := 0;
+         "FF01".MissTicks := 0;
+         "FF01".ProofTicks := 0;
+      END_IF;
+      "FF01".DutyTicks := "FF01".DutyTicks + 1;
+      IF "FF01".RunTicks < 2000000000 THEN
+         "FF01".RunTicks := "FF01".RunTicks + 1;
+      END_IF;
+      // PI at 100 ms. Bounded integral, command and startup bias.
+      #errBar := 3.0 - "FF01".MeasuredBar;
+      IF "FF01".FixedSpeed THEN
+         #drive := 1.0;
+         "FF01".IntegralPu := 0.0;
+      ELSE
+         "FF01".IntegralPu := LIMIT(MN := -0.3, IN := "FF01".IntegralPu + 0.018 * #errBar, MX := 0.3);
+         #drive := LIMIT(MN := 0.4, IN := 0.7 + 0.09 * #errBar + "FF01".IntegralPu, MX := 1.0);
+      END_IF;
+      IF "FF01".LeadB THEN
+         "FF01".SpeedB := #drive;
+      ELSE
+         "FF01".SpeedA := #drive;
+      END_IF;
+      IF "FF01".AgeTicks < 100 THEN
+         "FF01".AgeTicks := "FF01".AgeTicks + 1;
+      END_IF;
+      IF "FF01".AgeTicks > #lag THEN
+         #actual := #drive;
+      END_IF;
+   ELSE
+      "FF01".AgeTicks := 0;
+      "FF01".MissTicks := 0;
+      "FF01".DutyTicks := 0;
+      "FF01".IntegralPu := 0.0;
+   END_IF;
+
+   // Hydraulic surrogate. "FF01".HoldFeedback suppresses proof on A only.
+   #head := (6.4 - 2.4 * #demand) * #actual * #actual;
+   "FF01".FlowLs := 20.0 * #actual;
+   IF "FF01".Leak THEN
+      #head := 0.48 * #head;
+      "FF01".FlowLs := 0.60 * "FF01".FlowLs;
+   END_IF;
+   "FF01".PressureBar := "FF01".PressureBar + 0.2 * (#head - "FF01".PressureBar);
+   IF ("FF01".FlowLs >= 10.0) AND NOT ("FF01".HoldFeedback AND NOT "FF01".LeadB) THEN
+      IF "FF01".ProofTicks < 5 THEN
+         "FF01".ProofTicks := "FF01".ProofTicks + 1;
+      END_IF;
+      "FF01".MissTicks := 0;
+   ELSE
+      "FF01".ProofTicks := 0;
+      IF #running THEN
+         "FF01".MissTicks := "FF01".MissTicks + 1;
+         IF "FF01".MissTicks >= 20 THEN
+            IF "FF01".LeadB THEN
+               "FF01".LockB := TRUE;
+            ELSE
+               "FF01".LockA := TRUE;
+            END_IF;
+            "FF01".SpeedA := 0.0;
+            "FF01".SpeedB := 0.0;
+            "FF01".MissTicks := 0;
+         END_IF;
+      END_IF;
+   END_IF;
+   "FF01".NoPump := "FF01".LockA AND "FF01".LockB;
+   "FF01".FlowProven := "FF01".ProofTicks >= 5;
+   IF #running AND ("FF01".PressureBar < 2.6) THEN
+      IF "FF01".LowTicks < 40 THEN
+         "FF01".LowTicks := "FF01".LowTicks + 1;
+      END_IF;
+   ELSE
+      "FF01".LowTicks := 0;
+   END_IF;
+   "FF01".LowHead := "FF01".LowTicks >= 40;
+   "FF01".Chiller1 := "FF01".FlowProven AND #running;
+   IF NOT "FF01".Chiller1 OR (#demand <= 0.60) THEN
+      "FF01".StageTicks := 0;
+      "FF01".Chiller2 := FALSE;
+   ELSIF #demand >= 0.75 THEN
+      IF "FF01".StageTicks < 30 THEN
+         "FF01".StageTicks := "FF01".StageTicks + 1;
+      END_IF;
+      "FF01".Chiller2 := "FF01".Chiller2 OR ("FF01".StageTicks >= 30);
+   ELSE
+      "FF01".StageTicks := 0;
+   END_IF;
+   // Interval power uses the speed delivered before end-of-tick timeout.
+   "FF01".PowerKW := 15.0 * #actual * #actual * #actual;
+   IF "FF01".Chiller1 THEN
+      "FF01".PowerKW := "FF01".PowerKW + 25.0;
+   END_IF;
+   IF "FF01".Chiller2 THEN
+      "FF01".PowerKW := "FF01".PowerKW + 25.0;
+   END_IF;
+   "FF01".EnergyKWh := "FF01".EnergyKWh + "FF01".PowerKW / 36000.0;
+END_FUNCTION
