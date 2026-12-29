@@ -1,10 +1,25 @@
-# FabFlex 01 · Redundant cooling plant
+# FabFlex 360 – Redundant cooling plant
 
-**[View main SCL](FabFlex01_Main.scl) · [Download raw SCL](https://raw.githubusercontent.com/PRAJAPATINIKUL8/Personal-Simens-Tia-Projects/main/01-Cooling-Plant/FabFlex01_Main.scl)**
+Nikul Prajapati , M.Sc. Electrical Engineering and Information Technology (Automation), TH Deggendorf.
 
-27 December 2026 · STEP 7 V20 source candidate · S7-1500 · Educational simulation
+[View main SCL](FabFlex01_Main.scl) · [Download raw SCL](https://raw.githubusercontent.com/PRAJAPATINIKUL8/Personal-Simens-Tia-Projects/main/01-Cooling-Plant/FabFlex01_Main.scl)
 
-**Can pressure control save energy without slowing the transfer to a spare pump?** When pump A tripped as demand rose, both strategies restored verified flow in **1.0 s**. Pressure regulation cut estimated energy by **15.6%** with the same first-stage operating time of 118.2 s.
+## Project description
+
+The simulation compares a pressure controller with a fixed-speed pump. Both runs use the same demand profile. When the duty pump trips, the standby pump must restore flow before the chiller can run again.
+
+## Running the PLC simulation
+
+1. Create a fresh STEP 7 V20 project for an S7-1500 supported by S7-PLCSIM V20. Leave OB1 unchanged.
+2. Under **External source files**, add `FabFlex01_Main.scl`. Select **Generate blocks from source** to create the data block and function.
+3. Add a cyclic interrupt OB in SCL with a 100 ms interval. Its only statement should be `"FF01_Tick"();`.
+4. Compile and download to the simulated CPU. Start the CPU in RUN. Set `Enable` in the `FF01` data block to true and monitor `FlowLs`.
+
+These steps are for native validation. The figures below come from the offline model.
+
+## Pump transfer
+
+Both strategies restored flow in 1.0 s. Pressure control reduced estimated energy use by 15.6% during the 120 s trip test.
 
 ![Offline comparison of pressure, flow and energy during the transfer](dashboard.png)
 
@@ -26,12 +41,14 @@ The leak exposed a cost of running at reduced speed. Flow briefly fell below thr
 
 ![Offline animation showing pump B taking over and flow proof returning](transfer.gif)
 
-## Validation and limits
+## Testing and limitations
 
-14 offline runs passed plus interlock and reset checks. SCL reviewed statically. **STEP 7 V20 compilation and standard S7-PLCSIM V20 execution pending.** The source header gives the cyclic call. No live I/O.
+All 14 offline runs passed, along with interlock and reset checks. The SCL source was reviewed. STEP 7 V20 compilation and S7-PLCSIM V20 execution are pending.
 
 The full-speed baseline overpressurizes this synthetic loop. Simplified hydraulics, cubic pump power and constant stage loads exclude thermal performance, equipment cycling constraints and real efficiency curves. Results do not predict site savings. The images are offline renders.
 
 Siemens V20 references · [External source encoding](https://docs.tia.siemens.cloud/r/en-us/v20/creating-and-managing-blocks/using-external-source-files-for-stl-and-scl/basics-of-using-external-source-files) · [Block generation](https://docs.tia.siemens.cloud/r/en-us/v20/creating-and-managing-blocks/using-external-source-files-for-stl-and-scl/generating-blocks-from-external-source-files) · [S7-1500 cyclic interrupts](https://docs.tia.siemens.cloud/r/en-us/v20/functional-description-of-s7-1500-cpus-s7-1500/organization-blocks-s7-1500/setting-parameters-of-organization-blocks-s7-1500/assigning-parameters-to-cyclic-interrupt-obs-s7-1500) · [Standard S7-PLCSIM V20, p. 11 (DE)](https://support.industry.siemens.com/cs/attachments/109976975/S7-PLCSIM_Help_de-DE.pdf#page=11)
 
-Nikul Prajapati , M.Sc. Electrical Engineering and Information Technology (Automation), TH Deggendorf.
+## Use of AI
+
+AI tools helped edit this README.
