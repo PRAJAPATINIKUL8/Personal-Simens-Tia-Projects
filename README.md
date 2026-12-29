@@ -1,21 +1,23 @@
 # FabFlex 360
 
-How does a shared cooling plant respond when a pump fails just as a semiconductor fab and a data centre both need more cooling?
-
-This Siemens TIA Portal V20 portfolio explores that question in three linked simulation projects. Each study compares a control strategy with a baseline under the same simulated conditions.
-
-| Study | Project | What to measure | Status |
-| --- | --- | --- | --- |
-| 01 | [Redundant cooling plant](01-Cooling-Plant/) · [Main SCL](01-Cooling-Plant/FabFlex01_Main.scl) | Flow recovery, pressure error and estimated energy | Offline passed · SCL reviewed · STEP 7 and PLCSIM V20 pending |
-| 02 | Shared cooling for a fab and data centre | Temperature excursions and unmet cooling demand | Planned |
-| 03 | Integrated FabFlex 360 fault recovery | Fault detection time, recovery and estimated energy use | Planned |
-
-## Reading the results
-
-Each published study will include a visual preview and a summary of measured simulation results. The studies use synthetic loads. Results from offline models and tests performed in Siemens software will be identified separately.
-
-Educational simulation only. No live equipment is connected.
-
----
-
 Nikul Prajapati , M.Sc. Electrical Engineering and Information Technology (Automation), TH Deggendorf.
+
+## Project description
+
+FabFlex simulates a cooling plant with two pumps. When the duty pump trips, the standby pump has to restore flow before cooling can resume. The simulation compares pressure control with fixed-speed operation under the same load.
+
+## Projects
+
+| No. | Project | Main file | Results |
+| --- | --- | --- | --- |
+| 01 | [Redundant cooling plant](01-Cooling-Plant/) | [FabFlex01_Main.scl](01-Cooling-Plant/FabFlex01_Main.scl) | [Pump transfer](01-Cooling-Plant/transfer.gif) · [Dashboard](01-Cooling-Plant/dashboard.png) |
+
+## Testing and limitations
+
+In the 120-second pump trip simulation, both controllers restored flow in 1.0 s. Pressure control used an estimated 1.353 kWh against 1.603 kWh at fixed speed. During a separate leak test, the pressure controller lost confirmed flow for 0.8 s while the fixed-speed pump maintained it.
+
+These results come from the offline model. The SCL source has been reviewed. Compilation in STEP 7 V20 and testing in S7-PLCSIM V20 are pending.
+
+## Use of AI
+
+AI tools helped edit this README.
