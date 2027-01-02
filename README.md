@@ -11,6 +11,7 @@ FabFlex simulates a cooling plant with two pumps. When the duty pump trips, the 
 | No. | Project | Main file | Results |
 | --- | --- | --- | --- |
 | 01 | [Redundant cooling plant](01-Cooling-Plant/) | [FabFlex01_Main.scl](01-Cooling-Plant/FabFlex01_Main.scl) | [Pump transfer](01-Cooling-Plant/transfer.gif) · [Dashboard](01-Cooling-Plant/dashboard.png) |
+| 02 | [Shared cooling for a fab and data centre](02-Shared-Cooling/) | [FabFlex02_Main.scl](02-Shared-Cooling/FabFlex02_Main.scl) | [Dashboard](02-Shared-Cooling/dashboard.png) · [Replay](02-Shared-Cooling/replay.gif) |
 
 ## Testing and limitations
 

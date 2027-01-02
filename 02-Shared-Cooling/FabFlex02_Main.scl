@@ -1,0 +1,119 @@
+﻿// FabFlex 02 | Shared cooling for a fab and data centre | Educational simulation only
+// Nikul Prajapati , M.Sc. Electrical Engineering and Information Technology (Automation), TH Deggendorf.
+// STEP 7 V20 SCL external-source candidate for standard S7-PLCSIM V20.
+// Generate DB FF02 first, then FC FF02_Tick. Add one 100 ms cyclic interrupt OB
+// whose only statement is "FF02_Tick"(); leave OB1 unchanged. No physical I/O.
+// ModePriority=TRUE gives the fab priority after minimum service of both loads.
+DATA_BLOCK "FF02"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 1.0
+   VAR
+      Enable : Bool;
+      Reset : Bool;
+      ModePriority : Bool := TRUE;
+      ChillerOutage : Bool;
+      DemandSurge : Bool;
+      FabDemandKw : Real;
+      DataCentreDemandKw : Real;
+      ChillerCapacityKw : Real;
+      FabCoolingKw : Real;
+      DataCentreCoolingKw : Real;
+      RackTemperatureC : Real := 24.0;
+      CleanroomTemperatureC : Real := 22.0;
+      HumidityPct : Real := 45.0;
+      CleanroomPressurePa : Real := 12.0;
+      EnergyKwh : Real;
+      UnmetFabKw : Real;
+      UnmetDataCentreKw : Real;
+      Tick : DInt;
+      RackExcursionS : DInt;
+      CleanroomExcursionS : DInt;
+      HumidityExcursionS : DInt;
+      PressureExcursionS : DInt;
+      AlarmEN : String[80];
+      AlarmDE : String[80];
+   END_VAR
+BEGIN
+END_DATA_BLOCK
+
+FUNCTION "FF02_Tick" : Void
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 1.0
+BEGIN
+   IF "FF02".Reset THEN
+      "FF02".Tick := 0;
+      "FF02".RackTemperatureC := 24.0;
+      "FF02".CleanroomTemperatureC := 22.0;
+      "FF02".HumidityPct := 45.0;
+      "FF02".CleanroomPressurePa := 12.0;
+      "FF02".EnergyKwh := 0.0;
+      "FF02".RackExcursionS := 0;
+      "FF02".CleanroomExcursionS := 0;
+      "FF02".HumidityExcursionS := 0;
+      "FF02".PressureExcursionS := 0;
+      "FF02".AlarmEN := 'Reset completed';
+      "FF02".AlarmDE := 'Reset abgeschlossen';
+      "FF02".Reset := FALSE;
+   END_IF;
+
+   IF NOT "FF02".Enable THEN
+      "FF02".AlarmEN := 'Disabled';
+      "FF02".AlarmDE := 'Deaktiviert';
+   ELSE
+      "FF02".Tick := "FF02".Tick + 1;
+      IF "FF02".DemandSurge OR ("FF02".Tick >= 600) THEN
+         "FF02".FabDemandKw := 850.0;
+         "FF02".DataCentreDemandKw := 780.0;
+      ELSE
+         "FF02".FabDemandKw := 520.0;
+         "FF02".DataCentreDemandKw := 480.0;
+      END_IF;
+      IF "FF02".Tick >= 1200 AND "FF02".Tick < 1500 THEN
+         "FF02".DataCentreDemandKw := "FF02".DataCentreDemandKw + 120.0;
+      END_IF;
+      IF "FF02".ChillerOutage THEN
+         "FF02".ChillerCapacityKw := 650.0;
+      ELSE
+         "FF02".ChillerCapacityKw := 1200.0;
+      END_IF;
+
+      IF "FF02".ModePriority THEN
+         "FF02".FabCoolingKw := 250.0;
+         "FF02".DataCentreCoolingKw := 250.0;
+         IF "FF02".ChillerCapacityKw > 500.0 THEN
+            "FF02".FabCoolingKw := "FF02".FabCoolingKw + MIN("FF02".FabDemandKw - 250.0, "FF02".ChillerCapacityKw - 500.0);
+         END_IF;
+         "FF02".DataCentreCoolingKw := MIN("FF02".DataCentreDemandKw, "FF02".ChillerCapacityKw - "FF02".FabCoolingKw);
+      ELSE
+         "FF02".FabCoolingKw := MIN("FF02".FabDemandKw, "FF02".ChillerCapacityKw / 2.0);
+         "FF02".DataCentreCoolingKw := MIN("FF02".DataCentreDemandKw, "FF02".ChillerCapacityKw / 2.0);
+      END_IF;
+      "FF02".UnmetFabKw := MAX(0.0, "FF02".FabDemandKw - "FF02".FabCoolingKw);
+      "FF02".UnmetDataCentreKw := MAX(0.0, "FF02".DataCentreDemandKw - "FF02".DataCentreCoolingKw);
+      "FF02".RackTemperatureC := "FF02".RackTemperatureC + 0.00018 * "FF02".UnmetDataCentreKw - 0.010 * ("FF02".DataCentreCoolingKw / "FF02".DataCentreDemandKw - 0.7);
+      "FF02".CleanroomTemperatureC := "FF02".CleanroomTemperatureC + 0.00014 * "FF02".UnmetFabKw - 0.006 * ("FF02".FabCoolingKw / "FF02".FabDemandKw - 0.7);
+      "FF02".HumidityPct := "FF02".HumidityPct + 0.0002 * "FF02".UnmetFabKw - 0.030 * ("FF02".FabCoolingKw / "FF02".FabDemandKw - 0.7);
+      "FF02".CleanroomPressurePa := 10.0 + 5.0 * ("FF02".FabCoolingKw / "FF02".FabDemandKw);
+      IF "FF02".ChillerOutage THEN
+         "FF02".CleanroomPressurePa := "FF02".CleanroomPressurePa - 1.5;
+      END_IF;
+      "FF02".EnergyKwh := "FF02".EnergyKwh + ("FF02".FabCoolingKw + "FF02".DataCentreCoolingKw) * 0.00055;
+      IF "FF02".RackTemperatureC > 28.0 THEN "FF02".RackExcursionS := "FF02".RackExcursionS + 1; END_IF;
+      IF "FF02".CleanroomTemperatureC > 24.0 THEN "FF02".CleanroomExcursionS := "FF02".CleanroomExcursionS + 1; END_IF;
+      IF "FF02".HumidityPct > 60.0 THEN "FF02".HumidityExcursionS := "FF02".HumidityExcursionS + 1; END_IF;
+      IF "FF02".CleanroomPressurePa < 8.0 THEN "FF02".PressureExcursionS := "FF02".PressureExcursionS + 1; END_IF;
+      IF "FF02".ChillerOutage THEN
+         "FF02".AlarmEN := 'Chiller outage / Kuehlerausfall';
+         "FF02".AlarmDE := 'Kuehlerausfall / Chiller outage';
+      ELSIF "FF02".RackTemperatureC > 28.0 OR "FF02".CleanroomTemperatureC > 24.0 THEN
+         "FF02".AlarmEN := 'Temperature limit / Temperaturgrenze';
+         "FF02".AlarmDE := 'Temperaturgrenze / Temperature limit';
+      ELSIF "FF02".UnmetFabKw > 0.0 OR "FF02".UnmetDataCentreKw > 0.0 THEN
+         "FF02".AlarmEN := 'Cooling demand limited / Kuehlbedarf begrenzt';
+         "FF02".AlarmDE := 'Kuehlbedarf begrenzt / Cooling demand limited';
+      ELSE
+         "FF02".AlarmEN := 'Normal operation / Normalbetrieb';
+         "FF02".AlarmDE := 'Normalbetrieb / Normal operation';
+      END_IF;
+   END_IF;
+END_FUNCTION
